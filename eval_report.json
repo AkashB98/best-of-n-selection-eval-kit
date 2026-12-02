@@ -1,0 +1,219 @@
+{
+  "n_tasks": 12,
+  "oracle_accuracy": 0.9167,
+  "oracle_correct": 11,
+  "per_rule": {
+    "first": {
+      "correct": 4,
+      "selected_indices": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "selection_accuracy": 0.3333,
+      "wasted_compute": 0.75
+    },
+    "majority_vote": {
+      "correct": 5,
+      "selected_indices": [
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "selection_accuracy": 0.4167,
+      "wasted_compute": 0.75
+    },
+    "seeded_random": {
+      "correct": 6,
+      "selected_indices": [
+        0,
+        0,
+        3,
+        2,
+        0,
+        2,
+        2,
+        0,
+        3,
+        1,
+        2,
+        1
+      ],
+      "selection_accuracy": 0.5,
+      "wasted_compute": 0.75
+    },
+    "visible_tests_best": {
+      "correct": 5,
+      "selected_indices": [
+        0,
+        0,
+        0,
+        3,
+        1,
+        2,
+        1,
+        1,
+        0,
+        1,
+        2,
+        1
+      ],
+      "selection_accuracy": 0.4167,
+      "wasted_compute": 0.75
+    }
+  },
+  "per_task": [
+    {
+      "oracle_index": 0,
+      "selected": {
+        "first": 0,
+        "majority_vote": 0,
+        "seeded_random": 0,
+        "visible_tests_best": 0
+      },
+      "task_id": "t01_visible_and_hidden_agree"
+    },
+    {
+      "oracle_index": 1,
+      "selected": {
+        "first": 0,
+        "majority_vote": 0,
+        "seeded_random": 0,
+        "visible_tests_best": 0
+      },
+      "task_id": "t02_visible_overfit"
+    },
+    {
+      "oracle_index": 1,
+      "selected": {
+        "first": 0,
+        "majority_vote": 1,
+        "seeded_random": 3,
+        "visible_tests_best": 0
+      },
+      "task_id": "t03_majority_correct"
+    },
+    {
+      "oracle_index": 3,
+      "selected": {
+        "first": 0,
+        "majority_vote": 0,
+        "seeded_random": 2,
+        "visible_tests_best": 3
+      },
+      "task_id": "t04_majority_wrong_common_failure"
+    },
+    {
+      "oracle_index": null,
+      "selected": {
+        "first": 0,
+        "majority_vote": 0,
+        "seeded_random": 0,
+        "visible_tests_best": 1
+      },
+      "task_id": "t05_no_correct_attempt"
+    },
+    {
+      "oracle_index": 0,
+      "selected": {
+        "first": 0,
+        "majority_vote": 0,
+        "seeded_random": 2,
+        "visible_tests_best": 2
+      },
+      "task_id": "t06_all_correct"
+    },
+    {
+      "oracle_index": 0,
+      "selected": {
+        "first": 0,
+        "majority_vote": 0,
+        "seeded_random": 2,
+        "visible_tests_best": 1
+      },
+      "task_id": "t07_first_correct"
+    },
+    {
+      "oracle_index": 3,
+      "selected": {
+        "first": 0,
+        "majority_vote": 0,
+        "seeded_random": 0,
+        "visible_tests_best": 1
+      },
+      "task_id": "t08_last_correct_only"
+    },
+    {
+      "oracle_index": 1,
+      "selected": {
+        "first": 0,
+        "majority_vote": 0,
+        "seeded_random": 3,
+        "visible_tests_best": 0
+      },
+      "task_id": "t09_majority_tie_two_two"
+    },
+    {
+      "oracle_index": 1,
+      "selected": {
+        "first": 0,
+        "majority_vote": 0,
+        "seeded_random": 1,
+        "visible_tests_best": 1
+      },
+      "task_id": "t10_visible_best_correct"
+    },
+    {
+      "oracle_index": 2,
+      "selected": {
+        "first": 0,
+        "majority_vote": 0,
+        "seeded_random": 2,
+        "visible_tests_best": 2
+      },
+      "task_id": "t11_visible_best_correct_middle"
+    },
+    {
+      "oracle_index": 0,
+      "selected": {
+        "first": 0,
+        "majority_vote": 0,
+        "seeded_random": 1,
+        "visible_tests_best": 1
+      },
+      "task_id": "t12_shared_correct_low_visible"
+    }
+  ],
+  "total_attempts": 48,
+  "visible_hidden_disagreement": {
+    "count": 7,
+    "rate": 0.5833,
+    "task_ids": [
+      "t02_visible_overfit",
+      "t03_majority_correct",
+      "t05_no_correct_attempt",
+      "t07_first_correct",
+      "t08_last_correct_only",
+      "t09_majority_tie_two_two",
+      "t12_shared_correct_low_visible"
+    ]
+  }
+}
