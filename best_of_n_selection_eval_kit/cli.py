@@ -1,40 +1,46 @@
-"""CLI: demo (score the golden set), evals (full JSON report), show (one task)."""
-import argparse, json
-from .fixtures import golden_tasks
-from .selectors import RULES, oracle_index, select, selection_correct
-from .evals import evaluate
+"""CLI: `demo` prints the rule table; `report` prints the full JSON report."""
+import json
+import sys
 
-def _demo():
-    report = evaluate()
-    for ti, task in enumerate(golden_tasks()):
-        picks = " ".join(f"{r}={select(task, r, ti)}" for r in RULES)
-        print(f"{task['task_id']}: oracle={oracle_index(task)} {picks}")
-    print(f"oracle_accuracy={report['oracle_accuracy']} "
-          f"visible_hidden_disagreement_rate={report['visible_hidden_disagreement']['rate']}")
-    for rule in RULES:
-        print(f"{rule}: selection_accuracy={report['per_rule'][rule]['selection_accuracy']}")
-    return 0
+from .evals import build_report
+
+
+def format_table(report):
+    lines = [
+        f"Tasks: {report['n_tasks']}  (solvable {report['n_solvable']}, "
+        f"unsolvable {report['n_unsolvable']})",
+        "",
+        f"{'rule':<28} {'acc(all)':>9} {'acc(solvable)':>14} {'correct':>8}",
+        "-" * 62,
+    ]
+    for name, r in report["rules"].items():
+        lines.append(f"{name:<28} {r['accuracy_all']:>9.4f} "
+                     f"{r['accuracy_solvable']:>14.4f} {r['correct']:>8}")
+    lines += [
+        "",
+        f"Visible-vs-hidden disagreement: {report['disagreement_rate_all']:.2f} "
+        f"of all tasks, {report['disagreement_rate_solvable']:.2f} of solvable "
+        f"tasks ({len(report['disagreement_task_ids'])} tasks where the "
+        "visible-test winner is not truly correct).",
+        f"Planted visible-pass/hidden-fail attempts: "
+        f"{len(report['visible_pass_hidden_fail_attempt_ids'])}",
+    ]
+    return "\n".join(lines)
+
 
 def main(argv=None):
-    ap = argparse.ArgumentParser(prog="best-of-n-selection-eval-kit")
-    sub = ap.add_subparsers(dest="cmd", required=True)
-    sub.add_parser("demo")
-    sub.add_parser("evals")
-    s = sub.add_parser("show"); s.add_argument("task_id")
-    args = ap.parse_args(argv)
-    if args.cmd == "demo":
-        return _demo()
-    if args.cmd == "evals":
-        print(json.dumps(evaluate(), indent=2, sort_keys=True)); return 0
-    if args.cmd == "show":
-        for ti, task in enumerate(golden_tasks()):
-            if task["task_id"] == args.task_id:
-                out = {"task_id": task["task_id"], "oracle_index": oracle_index(task),
-                       "selected": {r: select(task, r, ti) for r in RULES},
-                       "selected_correct": {r: selection_correct(task, select(task, r, ti)) for r in RULES}}
-                print(json.dumps(out, indent=2, sort_keys=True)); return 0
-        print(f"unknown task_id: {args.task_id}"); return 2
+    argv = list(sys.argv[1:] if argv is None else argv)
+    cmd = argv[0] if argv else "demo"
+    report = build_report()
+    if cmd == "demo":
+        print(format_table(report))
+        return 0
+    if cmd == "report":
+        print(json.dumps(report, indent=2, sort_keys=True))
+        return 0
+    print(f"unknown command: {cmd} (use 'demo' or 'report')", file=sys.stderr)
     return 2
+
 
 if __name__ == "__main__":
     raise SystemExit(main())
