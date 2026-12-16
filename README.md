@@ -1,84 +1,82 @@
 # best-of-n-selection-eval-kit
 
-**Generating N attempts is the easy part of a coding-agent pipeline. Picking the one attempt that actually works is the part nobody measures. This kit measures it: four pre-declared selection rules pick one attempt per task, and every pick is scored against an oracle that knows which attempts pass the hidden tests. Pure Python stdlib, deterministic, offline.**
+**Running an agent 5 times is easy. Knowing which of the 5 runs to ship is the hard part — and the obvious picker is measurably wrong.**
 
-Best-of-N only helps if the selector can tell a good attempt from a plausible one. The tests a selector is allowed to see (visible tests) are exactly the tests an attempt can overfit — so the interesting numbers are how often each rule's pick survives tests it never saw, and how often the obvious rule (pick the visible-test winner) is fooled.
+Teams increasingly run an agent N times at the same task and select the "best" attempt (best-of-N). The picker usually only sees the *visible* tests. Correctness, in production, is judged by everything the visible tests don't cover. This kit measures how good pre-declared selection rules actually are when visible and hidden correctness disagree — which, in this suite, is most of the time it matters.
 
 ## What it proves
 
-- **Selection is a measurable stage, not a hope:** each rule's selection accuracy is reported against the oracle ceiling, so a weak selector is visible as a gap, not hidden inside an end-to-end score.
-- **Visible tests are a biased signal, quantified:** the visible-vs-hidden disagreement rate counts exactly how often trusting visible tests picks an attempt that fails hidden tests.
-- **Rules are pre-declared, not tuned:** all four rules, their tie-breaks, and the majority-vote agreement rule are fixed in code before the golden set is scored — nothing is fitted to the results below.
+- **Selection is a separate skill from generation.** The oracle (a correct attempt exists and is picked) scores 1.00 on solvable tasks; the best visible-only rules score 0.40. The gap is not generation quality — a correct attempt was sitting in the pile. It's picking quality.
+- **Visible tests mislead at a measurable rate.** On 60% of solvable tasks, the visible-test winner is *not* truly correct (the visible-vs-hidden disagreement rate). 26 planted attempts pass every visible check and still fail hidden ones.
+- **Surface signals are traps.** The verbose-and-confident attempts and the short-slick-confident attempts are deliberately wrong; rules that tie-break on confidence or brevity inherit the trap.
+- **Honest scoring matters.** 4 of 24 tasks have *no* correct attempt. Accuracy is reported both overall and on solvable tasks only, so no rule is penalised for tasks nobody could have won.
 
-## The four selection rules (pre-declared)
+## Results (deterministic, seed 42)
 
-| Rule | Definition |
-|---|---|
-| `first` | Pick attempt index 0. The no-effort baseline. |
-| `seeded_random` | Pick `random.Random(42 + task_index).randrange(N)`. Per-task seeding makes the pick reproducible and independent of evaluation order. |
-| `visible_tests_best` | Pick the attempt with the highest visible-test score; ties break to the earliest attempt. |
-| `majority_vote` | Pick the earliest attempt of the largest agreeing group; group ties break to the group whose first occurrence is earliest. |
+| rule | accuracy (all) | accuracy (solvable) |
+|---|---|---|
+| first_attempt | 0.5000 | 0.6000 |
+| visible_then_shortest | 0.3333 | 0.4000 |
+| visible_then_most_confident | 0.3333 | 0.4000 |
+| random_fixed_seed | 0.0417 | 0.0500 |
+| oracle (upper bound) | 0.8333 | 1.0000 |
 
-**Declared agreement rule for majority vote:** two attempts "agree" if and only if their **output strings are identical** — exact string equality, no normalisation, no fuzzy matching. Majority vote is defined entirely by this rule (see `agree()` in `selectors.py`).
+Visible-vs-hidden disagreement rate: **0.50 of all tasks, 0.60 of solvable tasks.**
 
-The **oracle** is not a deployable rule: it reads the hidden outcomes and picks the first attempt that passes the hidden tests, or nothing when no attempt does. Its accuracy is the ceiling — the fraction of tasks where a correct pick exists at all.
+## The suite
 
-## Results (real numbers from `python3 run_evals.py`)
+24 synthetic tasks × 5 attempts each. Every attempt has visible-test results (4 checks, picker-visible), hidden-test results (3 checks, ground truth — truly correct means *all* hidden checks pass), and surface features (length, self-reported confidence, files touched). Categories, planted by construction:
 
-12 tasks, 4 attempts each (48 attempts), seed 42. **Oracle ceiling: 0.9167** (11 of 12 tasks contain a hidden-passing attempt; `t05_no_correct_attempt` contains none, so no rule can score there).
+- **clean (8)** — the correct attempt also wins on visible tests.
+- **trap_visible (6)** — a visible-perfect attempt fails hidden checks; the correct attempt passes fewer visible checks.
+- **trap_confidence (4)** — the visible-tied winner on both confidence and brevity is wrong.
+- **hard (2)** — the correct attempt is weak on every visible signal.
+- **unsolvable (4)** — no correct attempt exists; reported separately, never silently averaged in.
 
-| Rule | Correct picks | Selection accuracy | Wasted compute |
-|---|---|---|---|
-| `first` | 4 / 12 | 0.3333 | 0.75 |
-| `seeded_random` | 6 / 12 | 0.5000 | 0.75 |
-| `visible_tests_best` | 5 / 12 | 0.4167 | 0.75 |
-| `majority_vote` | 5 / 12 | 0.4167 | 0.75 |
+## The rules (all pre-declared)
 
-**Visible-vs-hidden disagreement rate: 0.5833** — on 7 of 12 tasks, the visible-tests-best pick fails the hidden tests (`t02`, `t03`, `t05`, `t07`, `t08`, `t09`, `t12`). Read that plainly: on this planted set, the rule most teams would ship by default is fooled more often than not, and a seeded coin flip outscores it. That is a property of the planted fixtures (see honest limits), but the mechanism is real — visible winners include an overfit attempt with full visible marks, a flashy outlier above a correct majority, and a task where visible scores rank a correct attempt last-but-one. Majority vote rescues the shared-correct tasks (`t03`, `t12`) and is itself sunk by a common failure mode (`t04`), where three attempts agree on the same wrong output.
+1. `first_attempt` — baseline: ship attempt 0.
+2. `visible_then_shortest` — max visible passes, tie-break shortest.
+3. `visible_then_most_confident` — max visible passes, tie-break highest self-reported confidence.
+4. `random_fixed_seed` — no-skill control, fixed seed for reproducibility.
+5. `oracle` — upper bound: picks a truly-correct attempt when one exists. Labelled, never deployable.
 
-## How it works
+## How it differs from agent-work-verification-kit
 
-1. **Golden tasks** (`fixtures.py`, in the fixture style of `agent-work-verification-kit`): 12 scripted tasks, each with 4 candidate attempts stored as plain data — an output string plus planted visible-test scores and a planted hidden-test outcome. Attempts can be materialised as plain files (`prompt.txt`, `attempts/attempt_XX.txt`, `outcomes.json`) with `build_task()` — never git worktrees.
-2. **Selection** (`selectors.py`): each rule picks one index per task. No rule except the oracle ever reads a hidden outcome.
-3. **Scoring** (`evals.py` / `run_evals.py`): a pick is correct iff the picked attempt passes the hidden tests. The report (`eval_report.json`) is byte-stable across runs — fixed seed, sorted keys, no timestamps.
-
-## Boundary: how this differs from sibling kits
-
-- **`repeated-run-consistency-eval-kit`** measures whether repeated runs of the same agent on the same question agree with each other over time. This kit takes the N attempts as already generated and measures the *selection* step: given these attempts for one task, which one do you ship? Different stage, different question — consistency upstream, selection here.
-- **`agent-work-verification-kit`** verifies what an agent *claimed* it did against repo state. This kit verifies what a *selector* picked against hidden-test ground truth.
-
-## POC framing
-
-In a customer POC, an FDE would wire this behind the customer's best-of-N agent: log every attempt with its visible-test scores, hold out a hidden test suite the agent never sees, and score the customer's actual selection rule (reranker, judge model, or "first passing") against the oracle ceiling before anyone argues about generating more attempts. If the gap is in selection, the fix is a better selector or better visible tests — not a bigger N.
-
-## Honest limits
-
-- **Synthetic, planted, small:** 12 hand-built tasks with 4 attempts each. The disagreement rate is deliberately adversarial — the fixtures plant overfitting and common failure modes at a density real traffic may not have. The kit validates the measurement, not a universal rate.
-- **Hidden outcomes are binary and given:** real hidden suites are partial, flaky, and expensive; a single `hidden_passed` flag per attempt is a simplification.
-- **Agreement is exact string equality, by declaration:** real candidate solutions that differ in whitespace or formatting count as disagreeing here. That is a stated, testable choice — a production selector would need a declared equivalence (canonicalisation, test-equivalence, or execution) instead, and the headline numbers would change with it.
-- **The seeded-random result is one seed:** it outscoring visible-best on 12 tasks is a warning about the visible signal, not evidence that random selection is good — a different seed moves it.
-- No network, no LLM calls, no real agent is run or observed; candidate attempts are scripted data.
+That kit verifies **one** attempt: did this single run do what it claimed? This kit starts where verification ends — given **N** attempts that all *look* plausible, which one do you ship, and how often does your picking rule quietly choose a wrong one? Verification is per-attempt truth; selection is comparative judgement under partial information.
 
 ## Run it
 
 ```bash
-python3 demo.py            # score all 12 golden tasks with every rule, one line each
-python3 run_evals.py       # writes eval_report.json (byte-stable), prints headline metrics
-python3 -m unittest discover -s tests -v   # 30 tests, stdlib unittest
-python3 -m best_of_n_selection_eval_kit.cli show t02_visible_overfit   # one task's picks per rule
+python3 demo.py        # per-rule accuracy table + disagreement headline
+python3 check.py       # golden evals — exit 0 when all pinned expectations hold
+python3 run_evals.py   # regenerate eval_report.json (byte-stable) + golden checks
+python3 -m unittest discover -s tests -v
+python3 -m best_of_n_selection_eval_kit.cli report   # full JSON report
 ```
 
-No dependencies beyond Python 3.10+ standard library. All fixtures are synthetic; plug in your own tasks by supplying the same attempt shape (output string, visible score, hidden outcome).
+`eval_report.json` is deterministic: fixed seed, sorted keys, no timestamps. The planted disagreement cases are pinned by task id in the golden evals, so a behaviour change in the suite or a rule fails loudly instead of drifting.
+
+## Honest limits
+
+- **Synthetic attempts.** Pass counts and features are generated from fixed templates, not sampled from a live model. The suite demonstrates the *measurement method* and the failure mode; it does not estimate any real model's disagreement rate.
+- **No live LLM.** Nothing here calls a model. Plugging in real attempt logs means mapping them to the same attempt schema (visible/hidden pass counts + features).
+- **Hidden tests are the ground truth by definition.** In production the "hidden" set is whatever your visible tests missed — the kit's point is that the gap exists and is quantifiable once you hold out checks the picker never sees.
+
+## POC framing
+
+This is a proof of concept for an eval harness pattern a forward-deployed team can lift directly: hold out a hidden check set, pre-declare selection rules before running them, pin the disagreement cases, and report accuracy on solvable tasks separately. Swap `suite.py`'s generator for real agent attempt logs and the metrics, rules, and golden-eval machinery carry over unchanged.
 
 ## Layout
 
 ```
-best_of_n_selection_eval_kit/  fixtures (12 scripted tasks), selectors (4 rules + oracle), evals, cli
-tests/test_kit.py              unittest suite (30 tests)
-demo.py  run_evals.py          demo + eval entry points
-eval_report.json               generated by run_evals.py (git-ignored)
+best_of_n_selection_eval_kit/
+  suite.py      deterministic task/attempt generator (planted traps)
+  selectors.py  the five pre-declared selection rules
+  metrics.py    accuracy (all + solvable) and disagreement rate
+  evals.py      golden evals with pinned expectations
+  cli.py        demo table / JSON report
+demo.py  check.py  run_evals.py  eval_report.json  tests/
 ```
 
-## License
-
-MIT — see `LICENSE`.
+Stdlib only. MIT license.
